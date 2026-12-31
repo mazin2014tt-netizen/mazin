@@ -1,0 +1,217 @@
+-- ========================================================
+-- Delta Executor Ultimate Hack Script (Roblox)
+-- ========================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+
+-- إعدادات الهاك
+local Config = {
+    AimbotEnabled = false,
+    AimMode = "Trigger", -- "Trigger" أو "Silent"
+    FOVSize = 120,
+    ESPEnabled = true
+}
+
+-- إزالة الواجهة القديمة إن وجدت لمنع التكرار
+if CoreGui:FindFirstChild("DeltaCustomHack") then
+    CoreGui.DeltaCustomHack:Destroy()
+end
+
+-- إنشاء واجهة المستخدم (GUI) المدمجة والاحترافية
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "DeltaCustomHack"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
+MainFrame.Position = UDim2.new(0.05, 0, 0.15, 0)
+MainFrame.Size = UDim2.new(0, 260, 0, 380)
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 10)
+UICorner.Parent = MainFrame
+
+-- عنوان الواجهة
+local Title = Instance.new("TextLabel")
+Title.Parent = MainFrame
+Title.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.Font = Enum.Font.SourceSansBold
+Title.Text = "DELTA CUSTOM MENU"
+Title.TextColor3 = Color3.fromRGB(0, 255, 150)
+Title.TextSize = 16
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = Title
+
+-- دالة مساعدة لإنشاء الأزرار
+local function CreateButton(posY, text, callback)
+    local btn = Instance.new("TextButton")
+    btn.Parent = MainFrame
+    btn.BackgroundColor3 = Color3.fromRGB(35, 35, 55)
+    btn.Position = UDim2.new(0.05, 0, 0, posY)
+    btn.Size = UDim2.new(0.9, 0, 0, 40)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.Text = text
+    btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    btn.TextSize = 14
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = btn
+    
+    btn.MouseButton1Click:Connect(function()
+        callback(btn)
+    end)
+    return btn
+end
+
+-- بناء القوائم والأزرار المطلوبة
+local AimbotBtn = CreateButton(55, "Aimbot: OFF", function(btn)
+    Config.AimbotEnabled = not Config.AimbotEnabled
+    btn.Text = "Aimbot: " .. (Config.AimbotEnabled and "ON" or "OFF")
+    btn.TextColor3 = Config.AimbotEnabled and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 255, 255)
+end)
+
+local ModeBtn = CreateButton(105, "Mode: Trigger", function(btn)
+    if Config.AimMode == "Trigger" then
+        Config.AimMode = "Silent"
+        btn.Text = "Mode: Silent"
+    else
+        Config.AimMode = "Trigger"
+        btn.Text = "Mode: Trigger"
+    end
+end)
+
+local FovDownBtn = CreateButton(155, "FOV - (تصغير النطاق)", function()
+    Config.FOVSize = math.max(40, Config.FOVSize - 20)
+end)
+
+local FovUpBtn = CreateButton(205, "FOV + (تكبير النطاق)", function()
+    Config.FOVSize = math.min(400, Config.FOVSize + 20)
+end)
+
+local ESPBtn = CreateButton(255, "ESP: ON", function(btn)
+    Config.ESPEnabled = not Config.ESPEnabled
+    btn.Text = "ESP: " .. (Config.ESPEnabled and "ON" or "OFF")
+end)
+
+-- عرض حجم الـ FOV الحالي في الواجهة
+local FovDisplay = Instance.new("TextLabel")
+FovDisplay.Parent = MainFrame
+FovDisplay.BackgroundTransparency = 1
+FovDisplay.Position = UDim2.new(0.05, 0, 0, 310)
+FovDisplay.Size = UDim2.new(0.9, 0, 0, 30)
+FovDisplay.Font = Enum.Font.SourceSansBold
+FovDisplay.TextColor3 = Color3.fromRGB(200, 200, 200)
+FovDisplay.TextSize = 14
+
+-- رسم دائرة الـ FOV
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Visible = true
+FOVCircle.Transparency = 0.6
+FOVCircle.Thickness = 2
+FOVCircle.Color = Color3.fromRGB(255, 255, 255)
+FOVCircle.Filled = false
+
+-- تخزين مستطيلات ESP للاعبين
+local ESPBoxes = {}
+
+local function RemoveESP(player)
+    if ESPBoxes[player] then
+        ESPBoxes[player].Remove()
+        ESPBoxes[player] = nil
+    end
+end
+
+-- حلقة التنفيذ المستمرة (RenderStepped)
+RunService.RenderStepped:Connect(function()
+    local screenCenter = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+    
+    -- تحديث دائرة الـ FOV وحجمها لحظياً
+    FOVCircle.Radius = Config.FOVSize
+    FOVCircle.Position = screenCenter
+    FovDisplay.Text = "Current FOV: " .. Config.FOVSize
+
+    local closestTarget = nil
+    local shortestDistance = Config.FOVSize
+
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then
+            if not ESPBoxes[player] and Drawing then
+                local box = Drawing.new("Square")
+                box.Visible = false
+                box.Thickness = 2
+                box.Filled = false
+                ESPBoxes[player] = box
+            end
+
+            local character = player.Character
+            local espBox = ESPBoxes[player]
+
+            if character and character:FindFirstChild("HumanoidRootPart") and character:FindFirstChild("Humanoid") and character.Humanoid.Health > 0 then
+                local hrp = character.HumanoidRootPart
+                local screenPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                local vector2Pos = Vector2.new(screenPos.X, screenPos.Y)
+                local distToCenter = (vector2Pos - screenCenter).Magnitude
+
+                if Config.ESPEnabled and espBox then
+                    if onScreen then
+                        espBox.Size = Vector2.new(36, 54)
+                        espBox.Position = Vector2.new(screenPos.X - 18, screenPos.Y - 27)
+                        espBox.Visible = true
+
+                        -- فحص الرؤية (Raycast) للتأكد من عدم وجود جدار عائق
+                        local ray = Ray.new(Camera.CFrame.Position, (hrp.Position - Camera.CFrame.Position).Unit * 500)
+                        local hit = workspace:FindPartOnRayWithIgnoreList(ray, {LocalPlayer.Character, character})
+
+                        -- المنطق المطلوب: أخضر إذا كان داخل نطاق الرؤية المباشر وبدون عائق، أحمر إذا كان خلف جدار أو خارج النطاق
+                        if distToCenter <= Config.FOVSize and hit == nil then
+                            espBox.Color = Color3.fromRGB(0, 255, 0) -- أخضر داخل النطاق
+                        else
+                            espBox.Color = Color3.fromRGB(255, 0, 0) -- أحمر خارج النطاق أو خلف جدار
+                        end
+                    else
+                        espBox.Visible = false
+                    end
+                elseif espBox then
+                    espBox.Visible = false
+                end
+
+                -- منطق الإيم بوت: يعمل حصرياً داخل نطاق الـ FOV المحدد
+                if Config.AimbotEnabled and onScreen and distToCenter <= Config.FOVSize then
+                    if distToCenter < shortestDistance then
+                        shortestDistance = distToCenter
+                        closestTarget = hrp
+                    end
+                end
+            else
+                if espBox then espBox.Visible = false end
+            end
+        end
+    end
+
+    -- تنفيذ الإيم بوت (Trigger أو Silent)
+    if Config.AimbotEnabled and closestTarget then
+        if Config.AimMode == "Trigger" then
+            Camera.CFrame = CFrame.new(Camera.CFrame.Position, closestTarget.Position)
+        elseif Config.AimMode == "Silent" then
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, closestTarget.Position), 0.3)
+        end
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    RemoveESP(player)
+end)
+
+print("Delta Custom Script Executed Successfully!")
